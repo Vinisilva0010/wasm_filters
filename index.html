@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Rust + WebAssembly Filter</title>
+    <style>
+        body { font-family: sans-serif; text-align: center; background-color: #222; color: white; padding: 20px; }
+        canvas { max-width: 100%; border: 2px solid #555; margin-top: 20px; }
+        button { padding: 10px 20px; font-size: 16px; cursor: pointer; background-color: #e43b2a; color: white; border: none; border-radius: 5px; margin: 10px; }
+        button:hover { background-color: #d03323; }
+    </style>
+</head>
+<body>
+
+    <h1>🦀 Filtro de Imagem com Rust 🦀</h1>
+    <p>Carregue uma imagem e veja o Rust processar os pixels!</p>
+
+    <input type="file" id="upload" accept="image/*">
+    <br>
+    
+    <button id="btn-grayscale">Aplicar Filtro P&B (Rust)</button>
+
+    <br>
+    <canvas id="canvas"></canvas>
+
+    <script type="module">
+        // 1. Importamos a nossa biblioteca gerada pelo wasm-pack
+        // O caminho './pkg/wasm_filters.js' foi criado automaticamente
+        import init, { greet, apply_grayscale } from './pkg/wasm_filters.js';
+
+        async function run() {
+            // 2. Inicializa o WebAssembly (baixa o arquivo .wasm e prepara a memória)
+            await init(); 
+            
+            // Prova que o Rust está vivo:
+            console.log(greet("Dev Senior")); 
+        }
+
+        run();
+
+        const upload = document.getElementById('upload');
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+        const btnGrayscale = document.getElementById('btn-grayscale');
+
+        // Quando o usuário escolhe uma imagem
+        upload.addEventListener('change', (event) => {
+            const file = event.target.files[0];
+            const reader = new FileReader();
+            
+            reader.onload = (e) => {
+                const img = new Image();
+                img.onload = () => {
+                    // Ajusta o tamanho do canvas e desenha a imagem original
+                    canvas.width = img.width;
+                    canvas.height = img.height;
+                    ctx.drawImage(img, 0, 0);
+                };
+                img.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+        });
+
+        // Quando clica no botão "Aplicar Filtro"
+        btnGrayscale.addEventListener('click', () => {
+            if (canvas.width === 0) return alert("Carregue uma imagem primeiro!");
+
+            // 1. Pega os dados dos pixels da tela (R, G, B, Alpha, R, G, B, Alpha...)
+            const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+            
+            // 2. Transforma em um formato que o Rust entende (Uint8Array)
+            // O .buffer acessa a memória bruta do navegador
+            let pixels = new Uint8Array(imageData.data.buffer);
+
+            // 3. CHAMA O RUST! 
+            // O Rust vai mexer nesses pixels na velocidade da luz
+            apply_grayscale(pixels);
+
+            // 4. Devolve os pixels modificados para a tela
+            ctx.putImageData(imageData, 0, 0);
+            
+            console.log("Filtro aplicado pelo Rust!");
+        });
+
+        const btnInvert = document.getElementById('btn-invert');
+
+        btnInvert.addEventListener('click', () => {
+            if (canvas.width === 0) return alert("Carregue uma imagem primeiro!");
+            
+            const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+            let pixels = new Uint8Array(imageData.data.buffer);
+            
+            // Chama a nova função do Rust
+            invert_colors(pixels);
+            
+            ctx.putImageData(imageData, 0, 0);
+        });
+    </script>
+</body>
+</html>
